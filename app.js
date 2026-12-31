@@ -25,7 +25,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const setSel = f => map.setFilter('rak-sel-tayte', f);
 let S = null; // nykyinen data ja esilaskenta
 let selArea = null, baseOn = true, map, level = 1.81, pitsOn = true, areaOn = true, shoreOn = true, markers = [], selected = null, hoverArea = null;
-let waterCanvas, waterCtx, waterImg, waterU32, playTimer;
+let waterImg, waterU32, playTimer;
 
 // ---------- Datan luku ----------
 async function hae(nimi, tyyppi = 'json') {
@@ -33,20 +33,40 @@ async function hae(nimi, tyyppi = 'json') {
   if (!r.ok) throw new Error(`tiedostoa ${nimi} ei voitu ladata (${r.status})`);
   return r[tyyppi]();
 }
+// Korkeudet puretaan PNG:stä itse. Canvasin kautta luettuna osa selaimista (mm. iPhonen Safari) lisää
+// pikseleihin yksityisyyssyistä kohinaa, jolloin korkeudet muuttuvat ja merelle ilmestyy pilkkuja.
 async function decodeDem(blob) {
-  const bmp = await createImageBitmap(blob, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
-  const c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height;
-  const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(bmp, 0, 0);
-  const d = x.getImageData(0, 0, c.width, c.height).data;
-  const n = c.width * c.height, e = new Uint8Array(n);
-  for (let i = 0; i < n; i++) e[i] = d[i * 4 + 3] < 128 ? 0 : d[i * 4];
-  return { w: c.width, h: c.height, e };
+  const b = new Uint8Array(await blob.arrayBuffer()), dv = new DataView(b.buffer), osat = [];
+  let w = 0, h = 0, syvyys = 0, tyyppi = 0, lomitus = 0;
+  for (let p = 8; p < b.length;) {
+    const n = dv.getUint32(p), nimi = String.fromCharCode(...b.subarray(p + 4, p + 8)), d = p + 8;
+    if (nimi === 'IHDR') { w = dv.getUint32(d); h = dv.getUint32(d + 4); syvyys = b[d + 8]; tyyppi = b[d + 9]; lomitus = b[d + 12]; }
+    if (nimi === 'IDAT') osat.push(b.subarray(d, d + n));
+    p = d + n + 4;
+  }
+  const kan = { 0: 1, 2: 3, 4: 2, 6: 4 }[tyyppi];
+  if (syvyys !== 8 || !kan || lomitus) throw new Error('korkeus.png pitää olla 8-bittinen harmaasävykuva ilman lomitusta');
+  const r = new Uint8Array(await new Response(new Blob(osat).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer());
+  const rivi = w * kan, e = new Uint8Array(w * h);
+  let ed = new Uint8Array(rivi), nyt = new Uint8Array(rivi);
+  for (let y = 0, q = 0; y < h; y++) {
+    const f = r[q++];
+    for (let x = 0; x < rivi; x++, q++) {
+      const A = x >= kan ? nyt[x - kan] : 0, B = ed[x], C = x >= kan ? ed[x - kan] : 0;
+      let k = 0;
+      if (f === 1) k = A; else if (f === 2) k = B; else if (f === 3) k = (A + B) >> 1;
+      else if (f === 4) { const v = A + B - C, pa = Math.abs(v - A), pb = Math.abs(v - B), pc = Math.abs(v - C); k = pa <= pb && pa <= pc ? A : pb <= pc ? B : C; }
+      nyt[x] = r[q] + k;
+    }
+    for (let x = 0; x < w; x++) e[y * w + x] = (kan === 2 || kan === 4) && nyt[x * kan + kan - 1] < 128 ? 0 : nyt[x * kan];
+    [ed, nyt] = [nyt, ed];
+  }
+  return { w, h, e };
 }
 
 // ---------- Piirto ----------
 function drawBase() {
-  const { w, h, e, sea } = S, c = document.createElement('canvas'); c.width = w; c.height = h;
-  const x = c.getContext('2d'), img = x.createImageData(w, h), d = img.data;
+  const { w, h, e, sea } = S, img = new ImageData(w, h), d = img.data;
   for (let i = 0; i < w * h; i++) {
     const p = i * 4;
     if (sea[i]) { d[p] = 191; d[p + 1] = 227; d[p + 2] = 238; d[p + 3] = 255; continue; }
@@ -59,8 +79,7 @@ function drawBase() {
     if (v < 255 && (m !== mr || m !== md)) { r = r * .6 + 67; g = g * .6 + 34; b = b * .6 + 11; }
     d[p] = r; d[p + 1] = g; d[p + 2] = b; d[p + 3] = 255;
   }
-  x.putImageData(img, 0, 0);
-  return c;
+  return img;
 }
 function drawWater() {
   const { w, h, e, fill, sea } = S, u = level * 50, m = meriTaso() * 50, n = w * h, W = waterU32;
@@ -73,7 +92,6 @@ function drawWater() {
     else if (pitsOn) { const x = i % w, y = (i / w) | 0; W[i] = ((x + y) % 6) < 2 ? P1 : P2; }
     else W[i] = 0;
   }
-  waterCtx.putImageData(waterImg, 0, 0);
   const src = map.getSource('vesi');
   if (src) { src.play(); clearTimeout(playTimer); playTimer = setTimeout(() => src.pause(), 250); }
 }
@@ -167,6 +185,12 @@ const pad = (p = 20) => innerWidth > 640 ? { top: p, bottom: p, right: p, left: 
 // Taustakartan alla maasto on vaalean harmaa, jotta ruskeat laikut eivät välähdä, kun karttaruudut vielä latautuvat
 const maastonSavy = () => { map.setPaintProperty('maa', 'raster-saturation', baseOn ? -1 : 0); map.setPaintProperty('maa', 'raster-brightness-min', baseOn ? 0.75 : 0); };
 const rajat = m => { const [[w, s], [e, n]] = S.bounds, dx = (e - w) * m * 2, dy = (n - s) * m * 2; return [[w - dx, s - dy], [e + dx, n + dy]]; };
+// Pikselit annetaan kartalle suoraan ImageDatana, ei canvasin kautta (sama kohinasyy kuin decodeDemissä).
+// MapLibren canvas-lähde vaatii luotaessa canvas-elementin, joten se vaihdetaan kuvaan heti perään.
+const kuvalahde = (id, kuva, animate) => {
+  map.addSource(id, { type: 'canvas', canvas: Object.assign(document.createElement('canvas'), { width: 1, height: 1 }), coordinates: S.corners, animate });
+  map.getSource(id).canvas = kuva;
+};
 function buildMap() {
   const style = { version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': V.kartta } }] };
   map = new maplibregl.Map({ container: 'map', style, bounds: alku(), fitBoundsOptions: { padding: pad() }, attributionControl: false, dragRotate: false, pitchWithRotate: false, minZoom: 9.5, maxZoom: 17.5, maxBounds: rajat(0.6),
@@ -177,10 +201,9 @@ function buildMap() {
   map.on('load', () => {
     $('load').style.display = 'none';
     const base = drawBase();
-    waterCanvas = document.createElement('canvas'); waterCanvas.width = S.w; waterCanvas.height = S.h;
-    waterCtx = waterCanvas.getContext('2d'); waterImg = waterCtx.createImageData(S.w, S.h); waterU32 = new Uint32Array(waterImg.data.buffer);
+    waterImg = new ImageData(S.w, S.h); waterU32 = new Uint32Array(waterImg.data.buffer);
     // Korkeusmallista piirretty maasto jää alimmaiseksi: se näkyy, jos taustakartta on pois päältä tai karttapalvelu ei vastaa
-    map.addSource('maa', { type: 'canvas', canvas: base, coordinates: S.corners, animate: false });
+    kuvalahde('maa', base, false);
     map.addLayer({ id: 'maa', type: 'raster', source: 'maa', paint: { 'raster-fade-duration': 0 } });
     maastonSavy();
     const nakyy = { visibility: baseOn ? 'visible' : 'none' }, b = S.bounds.flat();
@@ -193,7 +216,7 @@ function buildMap() {
     const [nw, ne, se, sw] = S.corners;
     map.addSource('peite', { type: 'geojson', data: { type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [[[20, 58], [30, 58], [30, 62], [20, 62], [20, 58]], [nw, ne, se, sw, nw]] } } });
     map.addLayer({ id: 'peite', type: 'fill', source: 'peite', paint: { 'fill-color': V.kartta, 'fill-antialias': false } });
-    map.addSource('vesi', { type: 'canvas', canvas: waterCanvas, coordinates: S.corners, animate: true });
+    kuvalahde('vesi', waterImg, true);
     map.addLayer({ id: 'vesi', type: 'raster', source: 'vesi', paint: { 'raster-fade-duration': 0, 'raster-resampling': 'nearest' } });
     map.addSource('ranta', { type: 'geojson', data: S.ranta });
     map.addLayer({ id: 'ranta', type: 'line', source: 'ranta', layout: { visibility: shoreOn ? 'visible' : 'none', 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 1, 16, 2.5] } });
