@@ -1,0 +1,8 @@
+{
+"type": "FeatureCollection",
+"name": "yhteydet",
+"crs": { "type": "name", "properties": { "name": "urn:ogc:def:crs:OGC:1.3:CRS84" } },
+"features": [
+{"type":"Feature","properties":{},"geometry":{"type":"LineString","coordinates":[[24.936845529541191,60.180134858320166],[24.941568914440136,60.179457518316475],[24.941568914440136,60.179457518316475]]}}
+]
+}

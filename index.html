@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Meritulva Helsingin keskustassa</title>
+<meta name="description" content="Interaktiivinen meritulvakartta Helsingin keskustasta: kolme tulvatasoa (2023, 2100 keskitaso, 2100 korkea), mihin meri pääsee, mitkä rakennukset jäävät veden alle, ja lisätietoalueet.">
+<link rel="stylesheet" href="vendor/maplibre-gl.css">
+<link rel="stylesheet" href="tyyli.css">
+</head>
+<body>
+<div id="load">Ladataan karttaa…</div>
+<div id="map"></div>
+<section id="ctl" class="box" aria-label="Paneeli">
+<h1>Meritulvat Helsingissä</h1>
+<p id="what">Meriveden korkeus tulvan aikana: merenpinnan keskitaso + myrskyn nostama tulvalisä.</p>
+<div id="saadin"><svg id="pylvas" viewBox="0 0 120 150" aria-hidden="true"></svg>
+<div id="valinta"><p id="valotsikko">Valitse korkeus:</p><div id="stops" role="group" aria-labelledby="valotsikko"></div></div></div>
+<div id="lvlrow"><span id="lvlnum">1,81 m</span><span id="lvlnear"></span></div>
+<p id="lvlsum"></p>
+<div class="leg">
+<label><i class="sw" style="background:var(--bunder)"></i>Rakennus veden alla</label>
+<label><i class="sw" style="background:var(--flood)"></i>Tulva</label>
+<label><i class="sw" style="background:var(--deep)"></i>Merenpinta</label>
+<label><i class="sw" style="background:linear-gradient(var(--deep) 0 4px,#fff 4px 7px,var(--deep) 7px)"></i>Nykyinen rantaviiva<input type="checkbox" id="tShore" checked></label>
+<label id="tAreaL"><i class="sw" style="border:1.5px dashed var(--blue)"></i>Lisätietoalueet<input type="checkbox" id="tArea" checked></label>
+<label><i class="sw" style="background:repeating-linear-gradient(45deg,var(--deep) 0 2px,#e5e6ea 2px 6px)"></i>Tulvatason alla, ei yhteyttä mereen<input type="checkbox" id="tPit" checked></label>
+<label id="tBaseL"><i class="sw" style="background:var(--map);border:1px solid var(--line)"></i>Taustakartta<input type="checkbox" id="tBase" checked></label>
+</div>
+<button id="info" type="button">Miten malli on laskettu?<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 4.5l5.5 5.5-5.5 5.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+</section>
+<div id="card" class="box" role="dialog" aria-label="Infokortti"><button class="x" id="cardx" aria-label="Sulje"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button><div id="cardbody"></div></div>
+<div id="attr">Korkeusmalli, rakennukset ja taustakartta: Helsingin kaupunki, kaupunkimittauspalvelut, <a href="https://creativecommons.org/licenses/by/4.0/deed.fi" target="_blank" rel="noopener">CC BY 4.0</a></div>
+<div id="drawer" role="dialog" aria-label="Tietoa mallista"><div class="box">
+<button class="x" id="drawerx" aria-label="Sulje"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+<h2>Mitä malli ei näe</h2>
+<ul>
+<li>Kylpyammemalli: vesi täyttää kaiken tason alla olevan alueen, jonne se pääsee pintaa pitkin. Aaltoja, tuulta ja tulvan kestoa ei huomioida.</li>
+<li>Tulvasuojia, pumppaamoja ja viemäriverkkoa ei ole mallissa.</li>
+<li>Korkeusmalli ei näe siltoja, rumpuja eikä tunneleita. Siksi tason alla olevia painanteita, joihin ei ole pintayhteyttä, ei väritetä tulvaksi. Tunnetut yhteydet on lisätty käsin, ja ne näkyvät kartalla katkoviivoina.</li>
+<li>Rakennuksen korkeus on maanpinnan alin kohta rakennuksen kohdalla, ei sokkelin tai oviaukon korkeus.</li>
+<li>Rakennusmääriä ei esitetä tarkkoina, koska sisämaan virhekohteita ei voitu rajata luotettavasti.</li>
+</ul>
+<h2>Lisätietoalueet</h2>
+<p>Katkoviivalla rajatuista alueista on kirjoitettu lisätietoa. Avaa alueen kortti sen nimestä. Kortin osuudet kertovat, kuinka suuri osa alueen matalalla olevista rakennuksista (maanpinta alle 3,5 m) on kullakin tasolla mereen yhteydessä olevan veden alla. Osuudet ovat suuntaa-antavia luokkia, eivät tarkkoja määriä.</p>
+<h2>Tulvatasot ja lähteet</h2>
+<p>Taso = merenpinnan keskitaso + tulvalisä. 2023: 0,20 + 1,61 (kerran 50 vuodessa). 2100 keskitaso RCP4.5 mediaani 0,45 + 1,61, merenpinnan epävarmuus 5–95 % 0,19–0,96. 2100 korkea RCP8.5 83 % 1,08 + 1,73 (kerran 100 vuodessa), epävarmuus 0,40–1,65.</p>
+<p>Merenpinta: Pellikka ym. 2023, <a href="https://nhess.copernicus.org/articles/23/1613/2023/">NHESS 23, 1613–1630</a>, taulukot A3–A4. Tulvalisä: Kahma ym. 2014, Ilmatieteen laitos, Raportteja 2014:6, taulukko 2. Korkeusmalli, rakennukset ja taustakartta: Helsingin kaupunki, kaupunkimittauspalvelut, CC BY 4.0.</p>
+</div></div>
+<script src="vendor/maplibre-gl.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
