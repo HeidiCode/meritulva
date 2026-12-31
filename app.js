@@ -20,6 +20,7 @@ const UPOTETTU = window.self !== window.top; // iframessa sivun vieritys ei saa 
 
 const $ = id => document.getElementById(id);
 const fmt = (v, d = 2) => v.toFixed(d).replace('.', ',');
+const KAPEA = matchMedia('(max-width: 640px)'); // sama raja kuin tyyli.css:ssä
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 const setSel = f => map.setFilter('rak-sel-tayte', f);
@@ -135,8 +136,10 @@ function showAreaCard(i) {
     const o = OSUUS.find(q => sh < q[0]);
     return `<div class="ar"><span>${esc(t.lyh)}</span><i><b style="width:${sh === 0 ? 0 : o[2] * 100}%"></b></i><small>${esc(o[1])}</small></div>`;
   }).join('');
-  $('cardbody').innerHTML = `<h3>${esc(a.nimi)}</h3><div class="acard">${a.kuva ? `<figure class="akuva"><img src="${esc(a.kuva)}" alt="${esc(a.kuvateksti)}"><figcaption>${esc(a.kuvateksti)}${a.kuvalahde ? ` <span>${esc(a.kuvalahde)}</span>` : ''}</figcaption></figure>` : ''}<div>${a.kuvaus ? `<p>${esc(a.kuvaus)}</p>` : ''}<p style="margin-top:16px">${when}</p></div><div><p>Alueen matalalla olevista rakennuksista (maanpinta alle 3,5 m) veden alla:</p>${rows}</div><p class="note" style="margin:0">Osuudet ovat suuntaa-antavia luokkia, eivät tarkkoja määriä.</p></div>`;
+  $('cardotsikko').textContent = a.nimi;
+  $('cardbody').innerHTML = `<div class="acard">${a.kuva ? `<figure class="akuva"><img src="${esc(a.kuva)}" alt="${esc(a.kuvateksti)}"><figcaption>${esc(a.kuvateksti)}${a.kuvalahde ? ` <span>${esc(a.kuvalahde)}</span>` : ''}</figcaption></figure>` : ''}<div>${a.kuvaus ? `<p>${esc(a.kuvaus)}</p>` : ''}<p style="margin-top:16px">${when}</p></div><div><p>Alueen matalalla olevista rakennuksista (maanpinta alle 3,5 m) veden alla:</p>${rows}</div><p class="note" style="margin:0">Osuudet ovat suuntaa-antavia luokkia, eivät tarkkoja määriä.</p></div>`;
   $('card').setAttribute('aria-label', 'Aluekortti');
+  if (KAPEA.matches && asento === 'auki') asetaAsento('vilkaisu');
   $('card').classList.add('on');
 }
 function showCard(id) {
@@ -162,26 +165,32 @@ function showCard(id) {
     s += `<line x1="${X1 + 6}" x2="${X1 + 12}" y1="${l.y}" y2="${ty - 5}" stroke="${c}"/><text x="${X1 + 14}" y="${ty}" font-size="14"${l.bold || l.cur ? ' font-weight="600"' : ''} fill="${c}" ${F}>${l.txt}</text>`;
   });
   s += '</svg>';
-  $('cardbody').innerHTML = `<h3>Rakennus</h3><p>${st}</p>${s}<p class="note">Maanpinnan alin korkeus rakennuksen kohdalla, ei sokkelin korkeus.${conn < 50 && conn > z + 0.01 ? ` Pintayhteys mereen syntyy noin tasolla ${fmt(conn)} m.` : ''}</p>`;
+  $('cardotsikko').textContent = 'Rakennus';
+  $('cardbody').innerHTML = `<p>${st}</p>${s}<p class="note">Maanpinnan alin korkeus rakennuksen kohdalla, ei sokkelin korkeus.${conn < 50 && conn > z + 0.01 ? ` Pintayhteys mereen syntyy noin tasolla ${fmt(conn)} m.` : ''}</p>`;
   $('card').setAttribute('aria-label', 'Rakennuskortti');
+  if (KAPEA.matches && asento === 'auki') asetaAsento('vilkaisu');
   $('card').classList.add('on');
 }
 $('info').addEventListener('click', () => $('drawer').classList.add('on'));
 $('drawerx').addEventListener('click', () => $('drawer').classList.remove('on'));
 $('drawer').addEventListener('click', e => { if (e.target.id === 'drawer') $('drawer').classList.remove('on'); });
 addEventListener('keydown', e => { if (e.key === 'Escape') { $('drawer').classList.remove('on'); if ($('card').classList.contains('on')) closeCard(); } });
-// Alkunäkymä: leveällä näytöllä koko aineisto, kapeassa tilassa lisätietoalueet, jotta kartta ei jää pieneksi
+// Alkunäkymä: leveällä näytöllä koko aineisto, kapeammassa lisätietoalueet,
+// puhelimessa keskusta niin läheltä, että kartta täyttää koko näytön
+const KESKUSTA = 24.948; // pituusaste
 const alku = () => {
+  if (KAPEA.matches) return [[KESKUSTA - 0.001, S.bounds[0][1]], [KESKUSTA + 0.001, S.bounds[1][1]]];
   if (innerWidth > 1080 || !S.areaList.length) return S.bounds;
   const bb = S.areaList.map(a => a.bb);
   return [[Math.min(...bb.map(b => b[0])), Math.min(...bb.map(b => b[1]))], [Math.max(...bb.map(b => b[2])), Math.max(...bb.map(b => b[3]))]];
 };
-const home = () => map.fitBounds(alku(), { padding: pad() });
+const alkuPad = () => KAPEA.matches ? 0 : pad();
+const home = () => map.fitBounds(alku(), { padding: alkuPad() });
 const closeCard = () => { const wasArea = selArea !== null; if (map) setSel(['==', ['id'], -1]); $('card').classList.remove('on'); selected = null; selArea = null; areaHl(); if (wasArea) home(); };
 $('cardx').addEventListener('click', closeCard);
 
 // ---------- Kartta ----------
-const pad = (p = 20) => innerWidth > 640 ? { top: p, bottom: p, right: p, left: 384 + p } : { top: p, left: p, right: p, bottom: innerHeight * .52 + p };
+const pad = (p = 20) => !KAPEA.matches ? { top: p, bottom: p, right: p, left: 384 + p } : { top: p + 24, left: p, right: p, bottom: innerHeight * .5 + p };
 // Taustakartan alla maasto on vaalean harmaa, jotta ruskeat laikut eivät välähdä, kun karttaruudut vielä latautuvat
 const maastonSavy = () => { map.setPaintProperty('maa', 'raster-saturation', baseOn ? -1 : 0); map.setPaintProperty('maa', 'raster-brightness-min', baseOn ? 0.75 : 0); };
 const rajat = m => { const [[w, s], [e, n]] = S.bounds, dx = (e - w) * m * 2, dy = (n - s) * m * 2; return [[w - dx, s - dy], [e + dx, n + dy]]; };
@@ -193,7 +202,7 @@ const kuvalahde = (id, kuva, animate) => {
 };
 function buildMap() {
   const style = { version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': V.kartta } }] };
-  map = new maplibregl.Map({ container: 'map', style, bounds: alku(), fitBoundsOptions: { padding: pad() }, attributionControl: false, dragRotate: false, pitchWithRotate: false, minZoom: 9.5, maxZoom: 17.5, maxBounds: rajat(0.6),
+  map = new maplibregl.Map({ container: 'map', style, bounds: alku(), fitBoundsOptions: { padding: alkuPad() }, attributionControl: false, dragRotate: false, pitchWithRotate: false, minZoom: 9.5, maxZoom: 17.5, maxBounds: rajat(0.6),
     cooperativeGestures: UPOTETTU, locale: { 'NavigationControl.ZoomIn': 'Lähennä', 'NavigationControl.ZoomOut': 'Loitonna', 'CooperativeGesturesHandler.WindowsHelpText': 'Zoomaa karttaa pitämällä Ctrl-näppäintä pohjassa ja vierittämällä', 'CooperativeGesturesHandler.MacHelpText': 'Zoomaa karttaa pitämällä ⌘-näppäintä pohjassa ja vierittämällä', 'CooperativeGesturesHandler.MobileHelpText': 'Siirrä karttaa kahdella sormella' } });
   map.touchZoomRotate.disableRotation();
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
@@ -242,7 +251,7 @@ function buildMap() {
       el.style.display = areaOn ? '' : 'none';
       markers.push(new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat([a.c[0], a.bb[3]]).addTo(map));
     });
-    map.on('click', 'rak', ev => { const f = ev.features[0]; showCard(f.id); setSel(['==', ['id'], f.id]); });
+    map.on('click', 'rak', ev => { const f = ev.features[0]; showCard(f.id); $('cardbody').scrollTop = 0; esiin(ev.point); setSel(['==', ['id'], f.id]); });
     map.on('mouseenter', 'rak', () => map.getCanvas().style.cursor = 'pointer');
     map.on('mouseleave', 'rak', () => map.getCanvas().style.cursor = '');
     $('cardx').addEventListener('click', () => setSel(['==', ['id'], -1]));
@@ -253,8 +262,8 @@ function buildMap() {
 // ---------- Paneeli ----------
 function goArea(i) {
   const a = S.areaList[i];
-  map.fitBounds([[a.bb[0], a.bb[1]], [a.bb[2], a.bb[3]]], { padding: pad(60), maxZoom: 16 });
-  showAreaCard(i);
+  map.fitBounds([[a.bb[0], a.bb[1]], [a.bb[2], a.bb[3]]], { padding: KAPEA.matches ? pad(30) : pad(60), maxZoom: 16 });
+  showAreaCard(i); $('cardbody').scrollTop = 0;
 }
 function buildPanel() {
   $('stops').innerHTML = TASOT.map(t => `<button type="button" data-m="${t.m}" title="${esc(t.nimi + ': ' + t.kuvaus)}"><span>${esc(t.lyh)}</span><b>${fmt(t.m)} m</b></button>`).join('');
@@ -267,6 +276,61 @@ $('tShore').addEventListener('change', e => { shoreOn = e.target.checked; if (ma
 $('tPit').addEventListener('change', e => { pitsOn = e.target.checked; update(); });
 $('tArea').addEventListener('change', e => { areaOn = e.target.checked; const v = areaOn ? 'visible' : 'none'; markers.forEach(m => m.getElement().style.display = areaOn ? '' : 'none'); ['alue-viiva', 'alue-hl-reuna', 'alue-hl'].forEach(l => map?.getLayer(l) && map.setLayoutProperty(l, 'visibility', v)); if (!areaOn && selArea !== null) closeCard(); });
 
+// ---------- Vedettävä paneeli puhelimessa ----------
+// Kolme asentoa: 'auki', 'vilkaisu' (otsikko ja tasonapit) ja 'kahva' (vain kahva)
+const KAHVA = 28;
+let asento = 'vilkaisu';
+const turva = () => parseFloat(getComputedStyle($('ctlsis')).paddingBottom) - 12 || 0; // iPhonen alareunan varattu alue
+const vilkaisu = () => $('valinta').getBoundingClientRect().bottom - $('ctl').getBoundingClientRect().top + 14 + turva();
+const nakyva = a => a === 'auki' ? $('ctl').offsetHeight : a === 'vilkaisu' ? vilkaisu() : KAHVA + turva();
+function asetaAsento(a) {
+  asento = a;
+  const auki = a === 'auki', p = $('ctl');
+  p.style.transform = '';
+  if (!auki) $('ctlsis').scrollTop = 0;
+  p.style.setProperty('--nakyy', nakyva(a) + 'px');
+  p.classList.toggle('auki', auki);
+  $('kahva').setAttribute('aria-expanded', auki);
+  $('kahva').setAttribute('aria-label', auki ? 'Pienennä paneeli' : 'Avaa paneeli');
+}
+{
+  const p = $('ctl'); let veto = null, estaKlikki = false;
+  p.addEventListener('pointerdown', e => {
+    estaKlikki = false;
+    if (!KAPEA.matches || e.button || (asento === 'auki' && !e.target.closest('#ctlyla'))) return;
+    veto = { id: e.pointerId, y0: e.clientY, alku: nakyva(asento), nyt: nakyva(asento), y: e.clientY, t: e.timeStamp, v: 0, liikkui: false };
+  });
+  addEventListener('pointermove', e => {
+    if (!veto || e.pointerId !== veto.id) return;
+    const dy = veto.y0 - e.clientY;
+    if (!veto.liikkui) { if (Math.abs(dy) < 6) return; veto.liikkui = true; p.classList.add('veto'); p.setPointerCapture(veto.id); }
+    const dt = e.timeStamp - veto.t; if (dt > 0) veto.v = (veto.y - e.clientY) / dt;
+    veto.y = e.clientY; veto.t = e.timeStamp;
+    veto.nyt = Math.max(KAHVA, Math.min(p.offsetHeight, veto.alku + dy));
+    p.style.transform = `translateY(${p.offsetHeight - veto.nyt}px)`;
+  });
+  const loppu = e => {
+    if (!veto || e.pointerId !== veto.id) return;
+    const v = veto; veto = null; if (!v.liikkui) return;
+    estaKlikki = true; p.classList.remove('veto');
+    const jarj = ['kahva', 'vilkaisu', 'auki'], vauhti = e.timeStamp - v.t > 100 ? 0 : v.v;
+    const kohde = v.nyt + vauhti * 180; // nopea pyyhkäisy vie seuraavaan asentoon
+    asetaAsento(jarj.reduce((a, b) => Math.abs(nakyva(b) - kohde) < Math.abs(nakyva(a) - kohde) ? b : a));
+  };
+  addEventListener('pointerup', loppu); addEventListener('pointercancel', loppu);
+  p.addEventListener('click', e => { if (estaKlikki) { estaKlikki = false; e.stopPropagation(); e.preventDefault(); } }, true);
+  $('kahva').addEventListener('click', () => asetaAsento(asento === 'vilkaisu' ? 'auki' : 'vilkaisu'));
+  // Näppäimistöllä piilossa olevaan kohtaan siirryttäessä paneeli avautuu
+  $('ctlsis').addEventListener('focusin', e => { if (KAPEA.matches && asento !== 'auki' && e.target.getBoundingClientRect().bottom > innerHeight) asetaAsento('auki'); });
+  addEventListener('resize', () => asetaAsento(asento));
+}
+// Siirtää karttaa, jos napautettu rakennus jäisi kortin alle
+function esiin(pt) {
+  if (!KAPEA.matches) return;
+  const raja = $('card').getBoundingClientRect().top - 40;
+  if (pt.y > raja) map.panBy([0, pt.y - raja * .6], { duration: 350 });
+}
+
 // ---------- Käynnistys ----------
 const laske = syote => new Promise((ok, virhe) => {
   const w = new Worker('malli.js');
@@ -278,6 +342,6 @@ const laske = syote => new Promise((ok, virhe) => {
   try {
     const [png, meta, bld, areas, links] = await Promise.all([hae('korkeus.png', 'blob'), hae('korkeus.json'), hae('rakennukset.geojson'), hae('kohdealueet.geojson'), hae('yhteydet.geojson')]);
     S = await laske({ dem: await decodeDem(png), corners: meta.kulmat, bld, areas, links });
-    buildPanel(); buildMap();
+    buildPanel(); await document.fonts.ready; asetaAsento('vilkaisu'); buildMap();
   } catch (err) { $('load').textContent = 'Kartan lataus epäonnistui: ' + err.message; console.error(err); }
 })();

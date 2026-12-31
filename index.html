@@ -2,17 +2,19 @@
 <html lang="fi">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Meritulva Helsingin keskustassa</title>
 <meta name="description" content="Interaktiivinen meritulvakartta Helsingin keskustasta: kolme tulvatasoa (2023, 2100 keskitaso, 2100 korkea), mihin meri pääsee, mitkä rakennukset jäävät veden alle, ja lisätietoalueet.">
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
-<link rel="stylesheet" href="tyyli.css">
+<link rel="stylesheet" href="tyyli.css?v=3">
 </head>
 <body>
 <div id="load">Ladataan karttaa…</div>
 <div id="map"></div>
 <section id="ctl" class="box" aria-label="Paneeli">
-<h1>Meritulvat Helsingissä</h1>
+<div id="ctlyla"><button id="kahva" type="button" aria-controls="ctlsis" aria-expanded="false" aria-label="Avaa paneeli"></button>
+<h1>Meritulvat Helsingissä</h1></div>
+<div id="ctlsis">
 <p id="what">Meriveden korkeus tulvan aikana: merenpinnan keskitaso + myrskyn nostama tulvalisä.</p>
 <div id="saadin"><svg id="pylvas" viewBox="0 0 120 150" aria-hidden="true"></svg>
 <div id="valinta"><p id="valotsikko">Valitse korkeus:</p><div id="stops" role="group" aria-labelledby="valotsikko"></div></div></div>
@@ -28,9 +30,10 @@
 <label id="tBaseL"><i class="sw" style="background:var(--map);border:1px solid var(--line)"></i>Taustakartta<input type="checkbox" id="tBase" checked></label>
 </div>
 <button id="info" type="button">Miten malli on laskettu?<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 4.5l5.5 5.5-5.5 5.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+</div>
 </section>
-<div id="card" class="box" role="dialog" aria-label="Infokortti"><button class="x" id="cardx" aria-label="Sulje"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button><div id="cardbody"></div></div>
-<div id="attr">Korkeusmalli, rakennukset ja taustakartta: Helsingin kaupunki, kaupunkimittauspalvelut, <a href="https://creativecommons.org/licenses/by/4.0/deed.fi" target="_blank" rel="noopener">CC BY 4.0</a></div>
+<div id="card" class="box" role="dialog" aria-label="Infokortti"><div id="cardyla"><h3 id="cardotsikko"></h3><button class="x" id="cardx" aria-label="Sulje"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div><div id="cardbody"></div></div>
+<div id="attr"><span class="pitka">Korkeusmalli, rakennukset ja taustakartta: Helsingin kaupunki, kaupunkimittauspalvelut, </span><span class="lyhyt">Aineistot: Helsingin kaupunki, </span><a href="https://creativecommons.org/licenses/by/4.0/deed.fi" target="_blank" rel="noopener">CC BY 4.0</a></div>
 <div id="drawer" role="dialog" aria-label="Tietoa mallista"><div class="box">
 <button class="x" id="drawerx" aria-label="Sulje"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
 <h2>Mitä malli ei näe</h2>
@@ -48,6 +51,6 @@
 <p>Merenpinta: Pellikka ym. 2023, <a href="https://nhess.copernicus.org/articles/23/1613/2023/">NHESS 23, 1613–1630</a>, taulukot A3–A4. Tulvalisä: Kahma ym. 2014, Ilmatieteen laitos, Raportteja 2014:6, taulukko 2. Korkeusmalli, rakennukset ja taustakartta: Helsingin kaupunki, kaupunkimittauspalvelut, CC BY 4.0.</p>
 </div></div>
 <script src="vendor/maplibre-gl.js"></script>
-<script src="app.js?v=2"></script>
+<script src="app.js?v=3"></script>
 </body>
 </html>
