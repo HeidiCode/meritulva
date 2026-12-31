@@ -192,7 +192,9 @@ $('cardx').addEventListener('click', closeCard);
 // ---------- Kartta ----------
 const pad = (p = 20) => !KAPEA.matches ? { top: p, bottom: p, right: p, left: 384 + p } : { top: p + 24, left: p, right: p, bottom: innerHeight * .5 + p };
 // Taustakartan alla maasto on vaalean harmaa, jotta ruskeat laikut eivät välähdä, kun karttaruudut vielä latautuvat
-const maastonSavy = () => { map.setPaintProperty('maa', 'raster-saturation', baseOn ? -1 : 0); map.setPaintProperty('maa', 'raster-brightness-min', baseOn ? 0.75 : 0); };
+// Sävy annetaan jo tasoa luotaessa ja ilman siirtymää: muuten MapLibre häivyttää sen ruskeasta harmaaseen
+const maastonSavy = () => ({ 'raster-saturation': baseOn ? -1 : 0, 'raster-brightness-min': baseOn ? 0.75 : 0 });
+const paivitaMaasto = () => { for (const [k, v] of Object.entries(maastonSavy())) map.setPaintProperty('maa', k, v); };
 const rajat = m => { const [[w, s], [e, n]] = S.bounds, dx = (e - w) * m * 2, dy = (n - s) * m * 2; return [[w - dx, s - dy], [e + dx, n + dy]]; };
 // Pikselit annetaan kartalle suoraan ImageDatana, ei canvasin kautta (sama kohinasyy kuin decodeDemissä).
 // MapLibren canvas-lähde vaatii luotaessa canvas-elementin, joten se vaihdetaan kuvaan heti perään.
@@ -213,8 +215,7 @@ function buildMap() {
     waterImg = new ImageData(S.w, S.h); waterU32 = new Uint32Array(waterImg.data.buffer);
     // Korkeusmallista piirretty maasto jää alimmaiseksi: se näkyy, jos taustakartta on pois päältä tai karttapalvelu ei vastaa
     kuvalahde('maa', base, false);
-    map.addLayer({ id: 'maa', type: 'raster', source: 'maa', paint: { 'raster-fade-duration': 0 } });
-    maastonSavy();
+    map.addLayer({ id: 'maa', type: 'raster', source: 'maa', paint: { 'raster-fade-duration': 0, 'raster-saturation-transition': { duration: 0 }, 'raster-brightness-min-transition': { duration: 0 }, ...maastonSavy() } });
     const nakyy = { visibility: baseOn ? 'visible' : 'none' }, b = S.bounds.flat();
     // Pienempi ruutukoko hakee tarkemman tason: karttasarja on rasteri, joka suttaantuu suurennettuna
     map.addSource('tausta-kauko', { type: 'raster', tiles: [wmts('Karttasarja_harmaa')], tileSize: TARKKA > 1 ? 128 : 181, bounds: b });
@@ -277,7 +278,7 @@ function buildPanel() {
   $('tAreaL').style.display = S.areaList.length ? '' : 'none';
 }
 
-$('tBase').addEventListener('change', e => { baseOn = e.target.checked; if (map?.getLayer('maa')) maastonSavy(); ['tausta-kauko', 'tausta-lahi'].forEach(l => map?.getLayer(l) && map.setLayoutProperty(l, 'visibility', baseOn ? 'visible' : 'none')); });
+$('tBase').addEventListener('change', e => { baseOn = e.target.checked; if (map?.getLayer('maa')) paivitaMaasto(); ['tausta-kauko', 'tausta-lahi'].forEach(l => map?.getLayer(l) && map.setLayoutProperty(l, 'visibility', baseOn ? 'visible' : 'none')); });
 $('tShore').addEventListener('change', e => { shoreOn = e.target.checked; if (map?.getLayer('ranta')) map.setLayoutProperty('ranta', 'visibility', shoreOn ? 'visible' : 'none'); });
 $('tPit').addEventListener('change', e => { pitsOn = e.target.checked; update(); });
 $('tArea').addEventListener('change', e => { areaOn = e.target.checked; const v = areaOn ? 'visible' : 'none'; markers.forEach(m => m.getElement().style.display = areaOn ? '' : 'none'); ['alue-viiva', 'alue-hl-reuna', 'alue-hl'].forEach(l => map?.getLayer(l) && map.setLayoutProperty(l, 'visibility', v)); if (!areaOn && selArea !== null) closeCard(); });
