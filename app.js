@@ -184,7 +184,7 @@ const alku = () => {
   const bb = S.areaList.map(a => a.bb);
   return [[Math.min(...bb.map(b => b[0])), Math.min(...bb.map(b => b[1]))], [Math.max(...bb.map(b => b[2])), Math.max(...bb.map(b => b[3]))]];
 };
-const alkuPad = () => KAPEA.matches ? 0 : pad();
+const alkuPad = () => KAPEA.matches ? 0 : { ...pad(), right: 40 }; // oikealla tilaa reunatekstille
 const home = () => map.fitBounds(alku(), { padding: alkuPad() });
 const closeCard = () => { const wasArea = selArea !== null; if (map) setSel(['==', ['id'], -1]); $('card').classList.remove('on'); selected = null; selArea = null; areaHl(); if (wasArea) home(); };
 $('cardx').addEventListener('click', closeCard);
@@ -202,17 +202,17 @@ const kuvalahde = (id, kuva, animate) => {
   map.addSource(id, { type: 'canvas', canvas: Object.assign(document.createElement('canvas'), { width: 1, height: 1 }), coordinates: S.corners, animate });
   map.getSource(id).canvas = kuva;
 };
-// Reunatekstit ovat kiinni kartassa eivätkä seuraa liikettä. Koko alueen näkymässä näkyy vain alareunan teksti (.kaukana).
+// Reunatekstit ovat kiinni kartassa eivätkä seuraa liikettä. Kaukaa (.kaukana) joka reunalla on yksi teksti, läheltä kolme.
 function reunatekstit([nw, ne, se, sw]) {
   [[sw, se, 0, [0, 17]], [nw, ne, 0, [0, -17]], [nw, sw, -90, [-17, 0]], [ne, se, 90, [17, 0]]].forEach(([p, q, rotation, offset], r) => {
     [1 / 2, 1 / 6, 5 / 6].forEach((t, k) => {
-      const el = document.createElement('div'), paa = !r && !k; el.className = paa ? 'reuna paa' : 'reuna'; el.textContent = 'Kartta-alue päättyy tähän';
+      const el = document.createElement('div'), paa = !r && !k; el.className = k ? 'reuna' : 'reuna keski'; el.textContent = 'Kartta-alue päättyy tähän';
       new maplibregl.Marker({ element: el, rotation, offset }).setLngLat([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]).addTo(map);
       if (!paa) el.setAttribute('aria-hidden', 'true');
     });
   });
-  const kaukana = () => $('map').classList.toggle('kaukana', map.getZoom() < 12.5);
-  map.on('zoom', kaukana); kaukana();
+  const kaukana = () => $('map').classList.toggle('kaukana', map.project(ne).x - map.project(nw).x < innerWidth * 1.15);
+  map.on('zoom', kaukana); map.on('resize', kaukana); kaukana();
 }
 function buildMap() {
   const style = { version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': V.ulkona } }] };
