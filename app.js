@@ -6,7 +6,7 @@ const TASOT = [
   { id: 'h2100', m: 2.81, meri: 1.08, lisa: 1.73, nimi: 'Vuosi 2100, korkea', lyh: '2100 korkea', vuosi: 'Vuonna 2100, korkea', kuvaus: 'korkea päästöskenaario (RCP8.5, 83 %), tulva kerran 100 vuodessa' },
 ];
 // Värit (Figma: Meritulvakartta, muuttujat)
-const V = { syva: [74, 134, 198], tulva: [154, 199, 244], alla: '#15395e', kuiva: '#ffe398', valittu: '#f08533', reuna: '#6f6a5e', rajaus: '#144e8a', korostus: '#ffd66a', maa: '#c2a277', maaviiva: '#956b34', painanne: '#b9bcc8', tulvaviiva: '#15395e', yhteys: '#1d63a8', yhteysReuna: '#fbfbf2', kartta: '#e6f3f9' };
+const V = { syva: [74, 134, 198], tulva: [154, 199, 244], alla: '#15395e', kuiva: '#ffe398', valittu: '#f08533', reuna: '#6f6a5e', rajaus: '#144e8a', korostus: '#ffd66a', maa: '#c2a277', maaviiva: '#956b34', painanne: '#b9bcc8', tulvaviiva: '#15395e', yhteys: '#1d63a8', yhteysReuna: '#fbfbf2', kartta: '#e6f3f9', ulkona: '#cfd9e0' };
 const px = (c, a) => (a << 24) | (c[2] << 16) | (c[1] << 8) | c[0];
 
 // Taustakartta Helsingin kaupungin avoimesta karttapalvelusta. Kaksi harmaata karttaa, joista kumpikin
@@ -202,8 +202,27 @@ const kuvalahde = (id, kuva, animate) => {
   map.addSource(id, { type: 'canvas', canvas: Object.assign(document.createElement('canvas'), { width: 1, height: 1 }), coordinates: S.corners, animate });
   map.getSource(id).canvas = kuva;
 };
+// Teksti sille kartan reunalle, jonka ulkopuolella on eniten tyhjää. Seuraa reunan näkyvää osaa.
+function reunateksti() {
+  const el = $('reuna'), W = map.getContainer().clientWidth, H = map.getContainer().clientHeight;
+  const x0 = KAPEA.matches ? 0 : $('ctl').getBoundingClientRect().right, y1 = H - (KAPEA.matches ? nakyva(asento === 'auki' ? 'vilkaisu' : asento) : 24);
+  const [nw, ne, se, sw] = S.corners.map(c => map.project(c));
+  const v = Math.max(nw.x, sw.x), o = Math.min(ne.x, se.x), y = Math.max(nw.y, ne.y), a = Math.min(sw.y, se.y);
+  const vali = (p, q, min, max) => [Math.max(p, min), Math.min(q, max)];
+  const [px0, px1] = vali(v, o, x0, W - 56), [py0, py1] = vali(y, a, 0, y1); // reunojen näkyvät osat, oikealla tilaa zoomausnapeille
+  const kx = (px0 + px1) / 2, ky = (py0 + py1) / 2, vaaka = px1 - px0 > 190, pysty = py1 - py0 > 70;
+  const paras = [
+    { tila: vaaka ? y / 40 : 0, x: kx, y: y - 12, s: 'translate(-50%,-100%)' },
+    { tila: vaaka ? (y1 - a) / 40 : 0, x: kx, y: a + 12, s: 'translate(-50%,0)' },
+    { tila: pysty ? (v - x0) / 135 : 0, x: v - 14, y: ky, s: 'translate(-100%,-50%)', kapea: true },
+    { tila: pysty ? (W - o) / 135 : 0, x: o + 14, y: ky, s: 'translate(0,-50%)', kapea: true },
+  ].reduce((p, q) => q.tila > p.tila ? q : p);
+  el.hidden = paras.tila < 1;
+  el.classList.toggle('kapea', !!paras.kapea);
+  el.style.transform = `translate(${Math.round(paras.x)}px,${Math.round(paras.y)}px) ${paras.s}`;
+}
 function buildMap() {
-  const style = { version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': V.kartta } }] };
+  const style = { version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': V.ulkona } }] };
   map = new maplibregl.Map({ container: 'map', style, bounds: alku(), fitBoundsOptions: { padding: alkuPad() }, attributionControl: false, dragRotate: false, pitchWithRotate: false, minZoom: 9.5, maxZoom: 17.5, maxBounds: rajat(0.6),
     cooperativeGestures: UPOTETTU, locale: { 'NavigationControl.ZoomIn': 'Lähennä', 'NavigationControl.ZoomOut': 'Loitonna', 'CooperativeGesturesHandler.WindowsHelpText': 'Zoomaa karttaa pitämällä Ctrl-näppäintä pohjassa ja vierittämällä', 'CooperativeGesturesHandler.MacHelpText': 'Zoomaa karttaa pitämällä ⌘-näppäintä pohjassa ja vierittämällä', 'CooperativeGesturesHandler.MobileHelpText': 'Siirrä karttaa kahdella sormella' } });
   map.touchZoomRotate.disableRotation();
@@ -225,7 +244,7 @@ function buildMap() {
     // Karttalehdet ulottuvat aineiston reunan yli: peitetään alue, jolta tulvaa ei ole laskettu
     const [nw, ne, se, sw] = S.corners;
     map.addSource('peite', { type: 'geojson', data: { type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [[[20, 58], [30, 58], [30, 62], [20, 62], [20, 58]], [nw, ne, se, sw, nw]] } } });
-    map.addLayer({ id: 'peite', type: 'fill', source: 'peite', paint: { 'fill-color': V.kartta, 'fill-antialias': false } });
+    map.addLayer({ id: 'peite', type: 'fill', source: 'peite', paint: { 'fill-color': V.ulkona, 'fill-antialias': false } });
     kuvalahde('vesi', waterImg, true);
     map.addLayer({ id: 'vesi', type: 'raster', source: 'vesi', paint: { 'raster-fade-duration': 0, 'raster-resampling': 'nearest' } });
     map.addSource('ranta', { type: 'geojson', data: S.ranta });
@@ -243,6 +262,10 @@ function buildMap() {
     map.addLayer({ id: 'alue-viiva', type: 'line', source: 'alueet', layout: { visibility: nak }, paint: { 'line-color': V.rajaus, 'line-width': 2, 'line-dasharray': [3, 2] } });
     map.addLayer({ id: 'alue-hl-reuna', type: 'line', source: 'alueet', filter: ['in', ['get', 'i'], ['literal', []]], layout: { visibility: nak, 'line-join': 'round' }, paint: { 'line-color': V.rajaus, 'line-width': 6 } });
     map.addLayer({ id: 'alue-hl', type: 'line', source: 'alueet', filter: ['in', ['get', 'i'], ['literal', []]], layout: { visibility: nak, 'line-join': 'round' }, paint: { 'line-color': V.korostus, 'line-width': 3.5 } });
+    // Kartan reuna: viiva ja teksti kertovat, että alue päättyy eikä kartta ole enää latautumassa
+    map.addSource('kehys', { type: 'geojson', data: { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: [nw, ne, se, sw, nw] } } });
+    map.addLayer({ id: 'kehys', type: 'line', source: 'kehys', layout: { 'line-join': 'miter', 'line-cap': 'square' }, paint: { 'line-color': V.alla, 'line-width': 2 } });
+    map.on('move', reunateksti); map.on('resize', reunateksti); reunateksti();
     S.areaList.forEach((a, k) => {
       const el = document.createElement('button'); el.type = 'button'; el.className = 'alab';
       el.innerHTML = `<span>${esc(a.nimi)}</span><svg class="ic" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5l4.5 4.5L6 12.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><svg class="ix" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
