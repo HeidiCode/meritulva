@@ -202,16 +202,21 @@ const kuvalahde = (id, kuva, animate) => {
   map.addSource(id, { type: 'canvas', canvas: Object.assign(document.createElement('canvas'), { width: 1, height: 1 }), coordinates: S.corners, animate });
   map.getSource(id).canvas = kuva;
 };
-// Reunatekstit ovat kiinni kartassa eivätkä seuraa liikettä. Kaukaa (.kaukana) joka reunalla on yksi teksti, läheltä kolme.
+// Reunatekstit ovat kiinni kartassa eivätkä seuraa liikettä. Kaukaa joka reunalla on yksi teksti, läheltä kolme.
 function reunatekstit([nw, ne, se, sw]) {
   [[sw, se, 0, [0, 17]], [nw, ne, 0, [0, -17]], [nw, sw, -90, [-17, 0]], [ne, se, 90, [17, 0]]].forEach(([p, q, rotation, offset], r) => {
     [1 / 2, 1 / 6, 5 / 6].forEach((t, k) => {
-      const el = document.createElement('div'), paa = !r && !k; el.className = k ? 'reuna' : 'reuna keski'; el.textContent = 'Kartta-alue päättyy tähän';
+      const el = document.createElement('div'), paa = !r && !k; el.className = 'reuna ' + (rotation ? 'pysty' : 'vaaka') + (k ? '' : ' keski'); el.textContent = 'Kartta-alue päättyy tähän';
       new maplibregl.Marker({ element: el, rotation, offset }).setLngLat([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]).addTo(map);
       if (!paa) el.setAttribute('aria-hidden', 'true');
     });
   });
-  const kaukana = () => $('map').classList.toggle('kaukana', map.project(ne).x - map.project(nw).x < innerWidth * 1.15);
+  // Teksti on noin 155 px pitkä: kolme mahtuu, kun reuna on yli 780 px, ja yksi, kun reuna on yli 180 px
+  const kaukana = () => {
+    const a = map.project(nw), b = map.project(se), lev = b.x - a.x, kork = b.y - a.y, c = $('map').classList;
+    const yksi = lev < Math.max(780, innerWidth * 1.15);
+    c.toggle('yksi-vaaka', yksi); c.toggle('yksi-pysty', yksi || kork < 780); c.toggle('ei-pysty', kork < 180);
+  };
   map.on('zoom', kaukana); map.on('resize', kaukana); kaukana();
 }
 function buildMap() {
