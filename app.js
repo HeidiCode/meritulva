@@ -202,24 +202,17 @@ const kuvalahde = (id, kuva, animate) => {
   map.addSource(id, { type: 'canvas', canvas: Object.assign(document.createElement('canvas'), { width: 1, height: 1 }), coordinates: S.corners, animate });
   map.getSource(id).canvas = kuva;
 };
-// Teksti sille kartan reunalle, jonka ulkopuolella on eniten tyhjää. Seuraa reunan näkyvää osaa.
-function reunateksti() {
-  const el = $('reuna'), W = map.getContainer().clientWidth, H = map.getContainer().clientHeight;
-  const x0 = KAPEA.matches ? 0 : $('ctl').getBoundingClientRect().right, y1 = H - (KAPEA.matches ? nakyva(asento === 'auki' ? 'vilkaisu' : asento) : 24);
-  const [nw, ne, se, sw] = S.corners.map(c => map.project(c));
-  const v = Math.max(nw.x, sw.x), o = Math.min(ne.x, se.x), y = Math.max(nw.y, ne.y), a = Math.min(sw.y, se.y);
-  const vali = (p, q, min, max) => [Math.max(p, min), Math.min(q, max)];
-  const [px0, px1] = vali(v, o, x0, W - 56), [py0, py1] = vali(y, a, 0, y1); // reunojen näkyvät osat, oikealla tilaa zoomausnapeille
-  const kx = (px0 + px1) / 2, ky = (py0 + py1) / 2, vaaka = px1 - px0 > 190, pysty = py1 - py0 > 70;
-  const paras = [
-    { tila: vaaka ? y / 40 : 0, x: kx, y: y - 12, s: 'translate(-50%,-100%)' },
-    { tila: vaaka ? (y1 - a) / 40 : 0, x: kx, y: a + 12, s: 'translate(-50%,0)' },
-    { tila: pysty ? (v - x0) / 135 : 0, x: v - 14, y: ky, s: 'translate(-100%,-50%)', kapea: true },
-    { tila: pysty ? (W - o) / 135 : 0, x: o + 14, y: ky, s: 'translate(0,-50%)', kapea: true },
-  ].reduce((p, q) => q.tila > p.tila ? q : p);
-  el.hidden = paras.tila < 1;
-  el.classList.toggle('kapea', !!paras.kapea);
-  el.style.transform = `translate(${Math.round(paras.x)}px,${Math.round(paras.y)}px) ${paras.s}`;
+// Reunatekstit ovat kiinni kartassa eivätkä seuraa liikettä. Koko alueen näkymässä näkyy vain alareunan teksti (.kaukana).
+function reunatekstit([nw, ne, se, sw]) {
+  [[sw, se, 0, [0, 17]], [nw, ne, 0, [0, -17]], [nw, sw, -90, [-17, 0]], [ne, se, 90, [17, 0]]].forEach(([p, q, rotation, offset], r) => {
+    [1 / 2, 1 / 6, 5 / 6].forEach((t, k) => {
+      const el = document.createElement('div'), paa = !r && !k; el.className = paa ? 'reuna paa' : 'reuna'; el.textContent = 'Kartta-alue päättyy tähän';
+      new maplibregl.Marker({ element: el, rotation, offset }).setLngLat([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]).addTo(map);
+      if (!paa) el.setAttribute('aria-hidden', 'true');
+    });
+  });
+  const kaukana = () => $('map').classList.toggle('kaukana', map.getZoom() < 12.5);
+  map.on('zoom', kaukana); kaukana();
 }
 function buildMap() {
   const style = { version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': V.ulkona } }] };
@@ -265,7 +258,7 @@ function buildMap() {
     // Kartan reuna: viiva ja teksti kertovat, että alue päättyy eikä kartta ole enää latautumassa
     map.addSource('kehys', { type: 'geojson', data: { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: [nw, ne, se, sw, nw] } } });
     map.addLayer({ id: 'kehys', type: 'line', source: 'kehys', layout: { 'line-join': 'miter', 'line-cap': 'square' }, paint: { 'line-color': V.alla, 'line-width': 2 } });
-    map.on('move', reunateksti); map.on('resize', reunateksti); reunateksti();
+    reunatekstit(S.corners);
     S.areaList.forEach((a, k) => {
       const el = document.createElement('button'); el.type = 'button'; el.className = 'alab';
       el.innerHTML = `<span>${esc(a.nimi)}</span><svg class="ic" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5l4.5 4.5L6 12.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><svg class="ix" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
