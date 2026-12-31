@@ -232,6 +232,7 @@ function buildMap() {
     map.addSource('rak', { type: 'geojson', data: { type: 'FeatureCollection', features: S.feats } });
     map.addLayer({ id: 'rak', type: 'fill', source: 'rak', paint: { 'fill-color': V.kuiva } });
     map.addLayer({ id: 'rak-v', type: 'line', source: 'rak', paint: { 'line-color': V.reuna, 'line-width': ['interpolate', ['linear'], ['zoom'], 13, .2, 17, 1], 'line-opacity': .5 } });
+    map.addLayer({ id: 'rak-hover', type: 'fill', source: 'rak', filter: ['==', ['id'], -1], paint: { 'fill-color': V.korostus } });
     map.addLayer({ id: 'rak-sel-tayte', type: 'fill', source: 'rak', filter: ['==', ['id'], -1], paint: { 'fill-color': V.valittu } });
     map.addSource('yhteydet', { type: 'geojson', data: { type: 'FeatureCollection', features: S.linkFeats } });
     map.addLayer({ id: 'yhteydet-a', type: 'line', source: 'yhteydet', paint: { 'line-color': V.yhteysReuna, 'line-width': 5 } });
@@ -252,8 +253,13 @@ function buildMap() {
       markers.push(new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat([a.c[0], a.bb[3]]).addTo(map));
     });
     map.on('click', 'rak', ev => { const f = ev.features[0]; showCard(f.id); $('cardbody').scrollTop = 0; esiin(ev.point); setSel(['==', ['id'], f.id]); });
-    map.on('mouseenter', 'rak', () => map.getCanvas().style.cursor = 'pointer');
-    map.on('mouseleave', 'rak', () => map.getCanvas().style.cursor = '');
+    // Hover vain hiirellä: kosketusnäytöllä korostus jäisi päälle napautuksen jälkeen
+    if (matchMedia('(hover: hover)').matches) {
+      let hoverRak = -1;
+      const korosta = id => { if (id === hoverRak) return; hoverRak = id; map.setFilter('rak-hover', ['==', ['id'], id]); map.getCanvas().style.cursor = id < 0 ? '' : 'pointer'; };
+      map.on('mousemove', 'rak', ev => korosta(ev.features[0].id));
+      map.on('mouseleave', 'rak', () => korosta(-1));
+    }
     $('cardx').addEventListener('click', () => setSel(['==', ['id'], -1]));
     update();
   });
