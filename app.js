@@ -164,6 +164,8 @@ $('cardx').addEventListener('click', closeCard);
 
 // ---------- Kartta ----------
 const pad = (p = 20) => innerWidth > 640 ? { top: p, bottom: p, right: p, left: 384 + p } : { top: p, left: p, right: p, bottom: innerHeight * .52 + p };
+// Taustakartan alla maasto on vaalean harmaa, jotta ruskeat laikut eivät välähdä, kun karttaruudut vielä latautuvat
+const maastonSavy = () => { map.setPaintProperty('maa', 'raster-saturation', baseOn ? -1 : 0); map.setPaintProperty('maa', 'raster-brightness-min', baseOn ? 0.75 : 0); };
 const rajat = m => { const [[w, s], [e, n]] = S.bounds, dx = (e - w) * m * 2, dy = (n - s) * m * 2; return [[w - dx, s - dy], [e + dx, n + dy]]; };
 function buildMap() {
   const style = { version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': V.kartta } }] };
@@ -180,6 +182,7 @@ function buildMap() {
     // Korkeusmallista piirretty maasto jää alimmaiseksi: se näkyy, jos taustakartta on pois päältä tai karttapalvelu ei vastaa
     map.addSource('maa', { type: 'canvas', canvas: base, coordinates: S.corners, animate: false });
     map.addLayer({ id: 'maa', type: 'raster', source: 'maa', paint: { 'raster-fade-duration': 0 } });
+    maastonSavy();
     const nakyy = { visibility: baseOn ? 'visible' : 'none' }, b = S.bounds.flat();
     // Pienempi ruutukoko hakee tarkemman tason: karttasarja on rasteri, joka suttaantuu suurennettuna
     map.addSource('tausta-kauko', { type: 'raster', tiles: [wmts('Karttasarja_harmaa')], tileSize: TARKKA > 1 ? 128 : 181, bounds: b });
@@ -236,7 +239,7 @@ function buildPanel() {
   $('tAreaL').style.display = S.areaList.length ? '' : 'none';
 }
 
-$('tBase').addEventListener('change', e => { baseOn = e.target.checked; ['tausta-kauko', 'tausta-lahi'].forEach(l => map?.getLayer(l) && map.setLayoutProperty(l, 'visibility', baseOn ? 'visible' : 'none')); });
+$('tBase').addEventListener('change', e => { baseOn = e.target.checked; if (map?.getLayer('maa')) maastonSavy(); ['tausta-kauko', 'tausta-lahi'].forEach(l => map?.getLayer(l) && map.setLayoutProperty(l, 'visibility', baseOn ? 'visible' : 'none')); });
 $('tShore').addEventListener('change', e => { shoreOn = e.target.checked; if (map?.getLayer('ranta')) map.setLayoutProperty('ranta', 'visibility', shoreOn ? 'visible' : 'none'); });
 $('tPit').addEventListener('change', e => { pitsOn = e.target.checked; update(); });
 $('tArea').addEventListener('change', e => { areaOn = e.target.checked; const v = areaOn ? 'visible' : 'none'; markers.forEach(m => m.getElement().style.display = areaOn ? '' : 'none'); ['alue-viiva', 'alue-hl-reuna', 'alue-hl'].forEach(l => map?.getLayer(l) && map.setLayoutProperty(l, 'visibility', v)); if (!areaOn && selArea !== null) closeCard(); });
