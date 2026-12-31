@@ -6,7 +6,7 @@ const TASOT = [
   { id: 'h2100', m: 2.81, meri: 1.08, lisa: 1.73, nimi: 'Vuosi 2100, korkea', lyh: '2100 korkea', vuosi: 'Vuonna 2100, korkea', kuvaus: 'korkea päästöskenaario (RCP8.5, 83 %), tulva kerran 100 vuodessa' },
 ];
 // Värit (Figma: Meritulvakartta, muuttujat)
-const V = { syva: [74, 134, 198], tulva: [154, 199, 244], alla: '#15395e', kuiva: '#e6e6e6', valittu: '#f08533', reuna: '#6f6a5e', rajaus: '#144e8a', korostus: '#ffd66a', maa: '#c2a277', maaviiva: '#956b34', painanne: '#b9bcc8', tulvaviiva: '#15395e', yhteys: '#1d63a8', yhteysReuna: '#fbfbf2', kartta: '#e6f3f9' };
+const V = { syva: [74, 134, 198], tulva: [154, 199, 244], alla: '#15395e', kuiva: '#ffe398', valittu: '#f08533', reuna: '#6f6a5e', rajaus: '#144e8a', korostus: '#ffd66a', maa: '#c2a277', maaviiva: '#956b34', painanne: '#b9bcc8', tulvaviiva: '#15395e', yhteys: '#1d63a8', yhteysReuna: '#fbfbf2', kartta: '#e6f3f9' };
 const px = (c, a) => (a << 24) | (c[2] << 16) | (c[1] << 8) | c[0];
 
 // Taustakartta Helsingin kaupungin avoimesta karttapalvelusta. Kaksi harmaata karttaa, joista kumpikin

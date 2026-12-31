@@ -1,7 +1,7 @@
 @font-face{font-family:KoHo;font-weight:400;font-display:swap;src:url(fontit/koho-latin-400-normal.woff2) format('woff2')}
 @font-face{font-family:KoHo;font-weight:600;font-display:swap;src:url(fontit/koho-latin-600-normal.woff2) format('woff2')}
 @font-face{font-family:KoHo;font-weight:700;font-display:swap;src:url(fontit/koho-latin-700-normal.woff2) format('woff2')}
-:root{--ink:#15395e;--mute:#55666e;--line:#d9dcd4;--paper:#fbfbf2;--white:#fff;--map:#e6f3f9;--blue:#144e8a;--yellow:#ffd66a;--flood:#9ac7f4;--deep:#4a86c6;--bunder:#15395e;--bdry:#e6e6e6;--bsel:#f08533;--pit:#b9bcc8;--track:#e6e6e6}
+:root{--ink:#15395e;--mute:#55666e;--line:#d9dcd4;--paper:#fbfbf2;--white:#fff;--map:#e6f3f9;--blue:#144e8a;--yellow:#ffd66a;--flood:#9ac7f4;--deep:#4a86c6;--bunder:#15395e;--bdry:#ffe398;--bsel:#f08533;--pit:#b9bcc8;--track:#e6e6e6}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%;margin:0;overscroll-behavior:none}
 body{color:var(--ink);font:16px/1.45 KoHo,system-ui,sans-serif;background:var(--map);overflow:hidden}
